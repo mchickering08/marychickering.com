@@ -542,8 +542,8 @@ body{font-family:var(--sans);background:
 
   /* ---------- setup ---------- */
   /* ===== SETTINGS: the only lines you need to change ===== */
-  var TEST_MODE = true;   // true = a test run: nothing is saved anywhere. Set to false to start collecting.
-  var SHEET_URL = '';     // your Google Apps Script web app URL (ends in /exec). Empty = save on this device only.
+  var TEST_MODE = false;  // true = a test run: nothing is saved anywhere. Set to false to start collecting.
+  var SHEET_URL = 'https://script.google.com/macros/s/AKfycbyFciIUaXma_cTVRhlX8ry6LL5xkk0EloIYbkiB_BeTPiDCP8UkGKABXitH1gdEOSUd/exec';  // Google Apps Script web app (ADV Survey Responses sheet)
   /* ======================================================== */
   var LIVE = !TEST_MODE && !!SHEET_URL;
   var KEY = 'face-value-two-part-v1';   // used only when SHEET_URL is empty
@@ -1012,6 +1012,16 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
     var d = false;
     try { d = localStorage.getItem(DONE_KEY) === '1'; } catch (e) { }
     return d || /(?:^|;\s*)advdone=1/.test(document.cookie);
+  }
+  /* a random id kept on this device, sent with the response so the Sheet can refuse a second one */
+  function deviceId() {
+    var id = null;
+    try { id = localStorage.getItem('adv-device-id'); } catch (e) { }
+    if (!id) { var m = document.cookie.match(/(?:^|;\s*)advdev=([A-Za-z0-9-]+)/); if (m) id = m[1]; }
+    if (!id) id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    try { localStorage.setItem('adv-device-id', id); } catch (e) { }
+    try { document.cookie = 'advdev=' + id + '; max-age=31536000; path=/; SameSite=Lax'; } catch (e) { }
+    return id;
   }
   function markDone() {
     if (TEST_MODE) return;
@@ -1601,6 +1611,7 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
     rec.luxury_user = Array.isArray(a.s_brands) ? (a.s_brands.some(function (b) { return LUXURY.indexOf(b) !== -1; }) ? 'yes' : 'no') : '';
     rec.omoggle_aware = a.omoggle && a.omoggle !== OM_NO ? 'yes' : 'no';
     rec.facecard_yes = FC_SCALE.indexOf(a.facecard) >= 3 ? 'yes' : 'no';
+    if (!TEST_MODE) rec.device_id = deviceId();
     rec.owns_fragrance = a.f_own === 'Yes' ? 'yes' : 'no';
     rec.buys_in_store = (a.f_where || []).some(function (x) { return F_INPERSON.indexOf(x) !== -1; }) ? 'yes' : 'no';
     if (TEST_MODE) { if (rec.grade) testTally[rec.grade] = (testTally[rec.grade] || 0) + 1; updateTally(testTally); return renderResult(rec, mt, st, ft, null); }
@@ -1618,7 +1629,7 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
     screen.innerHTML = '<div class="col-q fade"><p class="label"><span class="n">Almost there</span></p><h1 class="q-title">Saving your answers…</h1></div>';
     fetch(SHEET_URL, { method: 'POST', body: JSON.stringify({ action: 'submit', response: rec }) })
       .then(function (r) { return r.json(); })
-      .then(function (res) { if (!res || !res.ok) throw new Error(res && res.error); markDone(); if (res.summary && res.summary.grades) updateTally(res.summary.grades); renderResult(rec, mt, st, ft, res.summary || null); })
+      .then(function (res) { if (!res || !res.ok) throw new Error(res && res.error); markDone(); if (res.summary && res.summary.grades) updateTally(res.summary.grades); renderResult(rec, mt, st, ft, res.summary || null, !!res.duplicate); })
       .catch(function () {
         screen.innerHTML = '<div class="col-q fade"><p class="label"><span class="n">Not saved yet</span></p><h1 class="q-title">Your answers didn’t send.</h1>' +
           '<p class="q-help">Check your internet connection and try again. Your answers are still here.</p><div class="nav"><span></span><button class="btn primary" id="retry">Try again</button></div></div>';
@@ -1628,7 +1639,7 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
 
   /* ---------- thank-you screen ---------- */
   function pct(part, whole) { return whole ? Math.round(part / whole * 100) : 0; }
-  function renderResult(rec, mt, st, ft, s) {
+  function renderResult(rec, mt, st, ft, s, dup) {
     setView('result'); setStep(-1); progress(true);
     var n = s ? s.n : 0, stats = '';
     if (!s) stats = '<p class="mini">Test mode is on, so this response wasn’t saved and there’s nothing to compare yet.</p>';
@@ -1660,7 +1671,8 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
         (TEST_MODE
           ? '<div class="share"><h2 class="h2">Testing?</h2><p>Test mode lets you go again. Once the survey is live, each computer can only take it once.</p>' +
             '<button class="btn primary" id="again">Start a new response</button><p class="mini" id="resetNote"></p></div>'
-          : '<div class="share"><h2 class="h2">You’re all set</h2><p>Your answers are saved. Thanks for helping with our research!</p></div>') +
+          : (dup ? '<div class="share"><h2 class="h2">Already counted</h2><p>This device already sent in a response, so we kept the first one. Thanks for helping with our research!</p></div>'
+               : '<div class="share"><h2 class="h2">You’re all set</h2><p>Your answers are saved. Thanks for helping with our research!</p></div>')) +
       '</div></div>';
     if (!TEST_MODE) { toTop(); return; }
     document.getElementById('again').addEventListener('click', renderIntro);
