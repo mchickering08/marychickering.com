@@ -354,6 +354,12 @@ body{font-family:var(--sans);background:
 .count{font-size:14px}
 .field{border-radius:16px;border-color:var(--line);font-family:var(--sans);font-weight:400}
 .field:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(15,35,66,.12)}
+.school-box{position:relative}
+.suggest{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:20;margin:0;padding:6px;list-style:none;background:var(--surface,#fff);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 34px rgba(13,21,37,.14);animation:sugIn .14s ease-out}
+.suggest li{padding:11px 12px;border-radius:9px;cursor:pointer;font-size:16px;color:var(--ink)}
+.suggest li b{font-weight:600}
+.suggest li:hover,.suggest li.on{background:#E9EEF5}
+@keyframes sugIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 .range{background:linear-gradient(90deg,var(--accent) var(--p,30%),var(--line) var(--p,30%))}
 .range::-webkit-slider-thumb{border-color:var(--accent)}
 .price-read{font-weight:500}
@@ -958,6 +964,8 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
   [1, 2, 3].forEach(function (p) { BLOCKS[p] = Q.filter(function (q) { return q.part === p; }); });
   var drawOrder = null, drawTimers = [];
   if (SKIN_ONLY) {
+    HEAD.splice(HEAD.findIndex(function (q) { return q.id === 'grade'; }), 0,
+      { id: 'school', type: 'school', part: 0, label: 'About you', title: 'What school do you go to?' });
     var keep = HEAD.concat(BLOCKS[2], TAIL); Q.length = 0; keep.forEach(function (q) { Q.push(q); });
     TAIL.forEach(function (q) { if (q.id === 'wish') q.title = 'What do you wish skincare did that nothing does right now?'; });
     document.querySelectorAll('#segs .seg[data-p="1"], #segs .seg[data-p="3"]').forEach(function (el) { el.remove(); });
@@ -1049,10 +1057,18 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
       if (was !== '–' && was !== String(n)) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
     });
   }
+  var SCHOOLS = [];
+  function knownSchools() {
+    var seen = {}, out = [];
+    SCHOOLS.concat(LIVE ? [] : loadAll().map(function (r) { return r.school; })).forEach(function (s) {
+      if (s && s !== 'Not given' && !seen[s.toLowerCase()]) { seen[s.toLowerCase()] = 1; out.push(s); }
+    });
+    return out;
+  }
   function loadTally() {
     if (TEST_MODE) return updateTally(testTally);
     if (!LIVE) return updateTally(countGrades(loadAll()));
-    fetch(SHEET_URL + '?action=counts').then(function (r) { return r.json(); }).then(function (res) { if (res && res.ok) updateTally(res.grades); }).catch(function () { });
+    fetch(SHEET_URL + '?action=counts').then(function (r) { return r.json(); }).then(function (res) { if (res && res.ok) { updateTally(res.grades); if (Array.isArray(res.schools)) SCHOOLS = res.schools; } }).catch(function () { });
   }
 
   function renderIntro() {
@@ -1214,11 +1230,9 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
           '<div class="chips">' + opts.concat([{ v: 'No go-to brand' }]).map(function (o) { return chip(o.v, A.w_brand === o.v); }).join('') + '</div></div>';
         break;
       case 'school':
-        var known = [], seen = {};
-        loadAll().forEach(function (r) { var s = r.school; if (s && s !== 'Not given' && !seen[s.toLowerCase()]) { seen[s.toLowerCase()] = 1; known.push(s); } });
-        body = '<input class="field" id="schoolIn" type="text" maxlength="80" autocomplete="off" list="schoolList" placeholder="School name" value="' + esc(A.school && A.school !== 'Not given' ? A.school : '') + '" aria-label="School name">' +
-          '<datalist id="schoolList">' + known.map(function (s) { return '<option value="' + esc(s) + '"></option>'; }).join('') + '</datalist>' +
-          '<p class="hint">Please write the full name, for example “Greenwich High School.”</p>';
+        body = '<div class="school-box"><input class="field" id="schoolIn" type="text" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Start typing your school" value="' + esc(A.school || '') + '" aria-label="School name" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="schoolList">' +
+          '<ul class="suggest" id="schoolList" role="listbox" hidden></ul></div>' +
+          '<p class="hint">Write the full name, like “Greenwich Country Day School.” If someone from your school already took it, pick it from the list.</p>';
         break;
       case 'text':
         body = '<textarea class="field" id="txt" maxlength="500" placeholder="For example: a concealer that also treats the breakout">' + esc(A[q.id] || '') + '</textarea><p class="hint" id="txtCount"></p>';
@@ -1229,7 +1243,7 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
     });
     if (q.type === 'short') body = '<input class="field" id="shortIn" type="text" maxlength="200" autocomplete="off" placeholder="Your answer" value="' + esc(A[q.id] || '') + '">';
 
-    var right = needsNext ? '<div class="nav-right"><span class="count" id="count"></span>' + (q.type === 'school' ? '<button class="text-btn" id="skip">Prefer not to say</button>' : '') + '<button class="btn primary" id="next">Next</button></div>' : '';
+    var right = needsNext ? '<div class="nav-right"><span class="count" id="count"></span>' + '' + '<button class="btn primary" id="next">Next</button></div>' : '';
     var tag = q.part === 4 ? '<span class="n">Almost done</span> · ' + esc(q.label) : '<span class="n">' + PART_NAMES[q.part] + ' · Question ' + n + '</span> · ' + esc(q.label || '');
     screen.innerHTML = '<div class="col-q fade" data-type="' + q.type + '">' +
       '<p class="label">' + tag + '</p>' +
@@ -1438,11 +1452,36 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
       inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !next.disabled) next.click(); });
     }
     if (q.type === 'school') {
-      var si = document.getElementById('schoolIn');
-      var setS = function () { A.school = si.value.trim().length >= 2 ? si.value.trim() : ''; refresh(); };
-      si.addEventListener('input', setS); setS();
-      si.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !next.disabled) next.click(); });
-      document.getElementById('skip').addEventListener('click', function () { A.school = 'Not given'; advance(q); });
+      var si = document.getElementById('schoolIn'), sl = document.getElementById('schoolList'), hits = [], cur = -1;
+      var tidy = function (s) { return s.replace(/\s+/g, ' ').trim(); };
+      // same school typed differently ("greenwich country day school") is saved under the spelling already on file
+      var setS = function () { var v = tidy(si.value), m = knownSchools().filter(function (k) { return k.toLowerCase() === v.toLowerCase(); })[0]; A.school = v.length >= 3 ? (m || v) : ''; refresh(); };
+      var close = function () { sl.hidden = true; sl.innerHTML = ''; hits = []; cur = -1; si.setAttribute('aria-expanded', 'false'); };
+      var pick = function (s) { si.value = s; close(); setS(); };
+      var paint = function () { [].forEach.call(sl.children, function (li, i) { li.classList.toggle('on', i === cur); li.setAttribute('aria-selected', i === cur); }); };
+      var open = function () {
+        var v = tidy(si.value).toLowerCase();
+        if (!v) return close();
+        hits = knownSchools().filter(function (k) { var l = k.toLowerCase(); return l.indexOf(v) !== -1 && l !== v; })
+          .sort(function (a, b) { return (b.toLowerCase().indexOf(v) === 0) - (a.toLowerCase().indexOf(v) === 0) || a.localeCompare(b); }).slice(0, 6);
+        if (!hits.length) return close();
+        cur = -1;
+        sl.innerHTML = hits.map(function (s, i) {
+          var at = s.toLowerCase().indexOf(v);
+          return '<li role="option" data-i="' + i + '">' + esc(s.slice(0, at)) + '<b>' + esc(s.slice(at, at + v.length)) + '</b>' + esc(s.slice(at + v.length)) + '</li>';
+        }).join('');
+        sl.hidden = false; si.setAttribute('aria-expanded', 'true');
+      };
+      sl.addEventListener('mousedown', function (e) { var li = e.target.closest('li'); if (li) { e.preventDefault(); pick(hits[+li.getAttribute('data-i')]); } });
+      si.addEventListener('input', function () { setS(); open(); });
+      si.addEventListener('focus', open);
+      si.addEventListener('blur', function () { setTimeout(close, 120); });
+      si.addEventListener('keydown', function (e) {
+        if (!sl.hidden && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); cur = e.key === 'ArrowDown' ? (cur + 1 >= hits.length ? -1 : cur + 1) : (cur - 1 < -1 ? hits.length - 1 : cur - 1); paint(); return; }
+        if (e.key === 'Escape') return close();
+        if (e.key === 'Enter') { if (!sl.hidden && cur >= 0) { e.preventDefault(); return pick(hits[cur]); } if (!next.disabled) next.click(); }
+      });
+      setS();
     }
     if (q.type === 'text') {
       var ta = document.getElementById('txt'), tc = document.getElementById('txtCount');
