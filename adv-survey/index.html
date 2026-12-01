@@ -970,6 +970,7 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
     TAIL.forEach(function (q) { if (q.id === 'wish') q.title = 'What do you wish skincare did that nothing does right now?'; });
     document.querySelectorAll('#segs .seg[data-p="1"], #segs .seg[data-p="3"]').forEach(function (el) { el.remove(); });
     document.getElementById('segs').style.gridTemplateColumns = 'repeat(2, minmax(0, 1fr))';
+    document.getElementById('tally').style.display = 'none';  // no grade counter on the skincare-only survey
   }
   function applyOrder(order) {
     var next = HEAD.slice();
