@@ -545,6 +545,7 @@ body{font-family:var(--sans);background:
   var TEST_MODE = false;  // true = a test run: nothing is saved anywhere. Set to false to start collecting.
   var SHEET_URL = 'https://script.google.com/macros/s/AKfycbyFciIUaXma_cTVRhlX8ry6LL5xkk0EloIYbkiB_BeTPiDCP8UkGKABXitH1gdEOSUd/exec';  // Google Apps Script web app (ADV Survey Responses sheet)
   /* ======================================================== */
+  var SKIN_ONLY = false;  // true = the skincare-only survey (Background + Skincare)
   var LIVE = !TEST_MODE && !!SHEET_URL;
   var KEY = 'face-value-two-part-v1';   // used only when SHEET_URL is empty
   var RESET_SECONDS = 30;               // the thank-you screen resets for the next person
@@ -760,6 +761,7 @@ body{font-family:var(--sans);background:
       N_COST = 'It’s too expensive', N_NOTME = 'It doesn’t feel like it’s made for people like me', N_SKIN = 'It’s bad for my skin, or my skin is sensitive', N_NEVER = 'I’ve never really thought about it';
   var SET_YES = 'Yes', SET_MAYBE = 'No, but I’d consider one', SET_NO = 'No, and I’m not interested';
   var TRY_NONE = 'None, I’m not interested';
+  function wouldTry(v) { v = [].concat(v || []); return v.length > 0 && v.indexOf(TRY_NONE) === -1; }
   var BRANDS = ['e.l.f.', 'Rare Beauty', 'Rhode', 'Glossier', 'Fenty Beauty', 'Maybelline', 'NYX', 'Charlotte Tilbury', 'Too Faced', 'Benefit', 'YSL Beauty', 'Armani Beauty', 'Dior', 'Lancôme', 'Kosas'];
   var SCALE = ['Definitely not', 'Probably not', 'Maybe', 'Probably', 'Definitely'];
 
@@ -838,13 +840,12 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
     /* follow-ups shared by both groups */
     { id: 'invisible', type: 'chips', show: function () { return (isN() && has(A.n_why, N_OTHERS)) || (isL() && has(A.l_stop, L_COMMENTS)); }, label: 'Trying something new', title: 'Would you try something no one could tell you’re wearing?', options: ['Yes', 'Maybe', 'No'] },
     { id: 'fair_price', type: 'slider', show: function () { return (isN() && has(A.n_why, N_COST)) || (isL() && has(A.l_stop, L_COST)); }, label: 'Price', title: 'What’s a fair price for one product?', min: 5, max: 60, step: 5, start: 15 },
-    { id: 'try_one', type: 'cards', show: function () { return isL() || isN(); }, label: 'Trying something new', title: 'If you tried one product, which would it be?',
-      options: [{ v: 'Something to cover a breakout', icon: 'stick', note: 'Like a concealer stick' }, { v: 'Tinted moisturizer or BB cream', icon: 'tube' }, { v: 'Brow gel', icon: 'brow' }, { v: 'Tinted lip balm', icon: 'balm' }, { v: 'Mascara', icon: 'mascara' }, { v: TRY_NONE, icon: 'none' }] },
-    { id: 'try_what', type: 'chipsMulti', max: 3, show: function () { return (isL() || isN()) && !!A.try_one && A.try_one !== TRY_NONE; }, label: 'Trying something new', title: 'What would get you to try it?', help: 'Select up to 3.',
+    { id: 'try_one', type: 'cardsMulti', exclusive: [TRY_NONE], show: function () { return isL() || isN(); }, label: 'Trying something new', title: 'Which of these products would you consider wearing?', help: 'Select all that apply.',
+      options: [{ v: 'Something to cover a breakout', icon: 'stick' }, { v: 'Something to even out your skin tone', icon: 'tube' }, { v: 'Something to tidy up your eyebrows', icon: 'brow' }, { v: 'Something to keep your lips from getting chapped', icon: 'balm' }, { v: 'Something to make your lashes look fuller', icon: 'mascara' }, { v: TRY_NONE, icon: 'none' }] },
+    { id: 'try_what', type: 'chipsMulti', show: function () { return (isL() || isN()) && wouldTry(A.try_one); }, label: 'Trying something new', title: 'What would get you to try it?', help: 'Select all that apply.',
       options: ['A free sample', 'A friend recommending it', 'A creator I follow using it', 'Skincare benefits, like fighting acne', 'Made for guys, or gender-neutral', 'It looks invisible', 'Quick to apply, like a stick', 'A low price'] },
 
     /* everyone */
-    { id: 'check', type: 'check', label: 'Attention check', title: 'To show you’re reading, select the mascara.', options: shuffle([{ v: 'Lipstick', icon: 'lipstick' }, { v: 'Mascara', icon: 'mascara' }, { v: 'Powder', icon: 'compact' }, { v: 'Brush', icon: 'brush' }]) },
     { id: 'concept_try', type: 'concept', label: 'New product idea', title: 'Would you try this?' },
     { id: 'concept_price', type: 'chips', show: function () { return Number(A.concept_try) >= 3; }, label: 'New product idea', title: 'What would you pay for it?', options: ['Under $15', '$15–$25', '$25–$35', '$35–$45', 'More than $45'] },
     { id: 'discover', type: 'chipsMulti', label: 'Discovery', title: 'Where do you hear about new beauty or grooming products?', help: 'Select all that apply.',
@@ -956,6 +957,12 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
   var HEAD = Q.filter(function (q) { return q.part === 0; }), TAIL = Q.filter(function (q) { return q.part === 4; }), BLOCKS = {};
   [1, 2, 3].forEach(function (p) { BLOCKS[p] = Q.filter(function (q) { return q.part === p; }); });
   var drawOrder = null, drawTimers = [];
+  if (SKIN_ONLY) {
+    var keep = HEAD.concat(BLOCKS[2], TAIL); Q.length = 0; keep.forEach(function (q) { Q.push(q); });
+    TAIL.forEach(function (q) { if (q.id === 'wish') q.title = 'What do you wish skincare did that nothing does right now?'; });
+    document.querySelectorAll('#segs .seg[data-p="1"], #segs .seg[data-p="3"]').forEach(function (el) { el.remove(); });
+    document.getElementById('segs').style.gridTemplateColumns = 'repeat(2, minmax(0, 1fr))';
+  }
   function applyOrder(order) {
     var next = HEAD.slice();
     order.forEach(function (p) { next = next.concat(BLOCKS[p]); });
@@ -964,7 +971,7 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
     var segs = document.getElementById('segs');
     [0].concat(order).forEach(function (p) { segs.appendChild(segs.querySelector('.seg[data-p="' + p + '"]')); });
   }
-  function segOf(q) { return q.part === 4 ? (drawOrder ? drawOrder[2] : 3) : q.part; }
+  function segOf(q) { return q.part === 4 ? (drawOrder ? drawOrder[drawOrder.length - 1] : (SKIN_ONLY ? 2 : 3)) : q.part; }
 
   function othersOf(q) { return q.others || (q.other ? [['Other', '_other']] : []); }
   function byId(id) { for (var i = 0; i < Q.length; i++) if (Q[i].id === id) return Q[i]; return null; }
@@ -1006,12 +1013,12 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
   function clearReset() { clearTimeout(resetTimer); resetTimer = null; }
 
   /* one response per computer (switched off in test mode) */
-  var DONE_KEY = 'adv-survey-done-v1';
+  var DONE_KEY = 'adv-survey-done-v2';
   function alreadyDone() {
     if (TEST_MODE) return false;
     var d = false;
     try { d = localStorage.getItem(DONE_KEY) === '1'; } catch (e) { }
-    return d || /(?:^|;\s*)advdone=1/.test(document.cookie);
+    return d || /(?:^|;\s*)advdone2=1/.test(document.cookie);
   }
   /* a random id kept on this device, sent with the response so the Sheet can refuse a second one */
   function deviceId() {
@@ -1026,7 +1033,7 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
   function markDone() {
     if (TEST_MODE) return;
     try { localStorage.setItem(DONE_KEY, '1'); } catch (e) { }
-    try { document.cookie = 'advdone=1; max-age=31536000; path=/; SameSite=Lax'; } catch (e) { }
+    try { document.cookie = 'advdone2=1; max-age=31536000; path=/; SameSite=Lax'; } catch (e) { }
   }
 
   /* responses-by-grade counter in the top right */
@@ -1071,6 +1078,7 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
     }
     startBtn.addEventListener('click', function () {
       if (alreadyDone()) return;
+      if (SKIN_ONLY) { A = {}; trail = []; drawOrder = [2]; applyOrder(drawOrder); t0 = Date.now(); render(Q[0]); return; }
       if (startBtn.disabled) return;
       A = {}; trail = []; drawOrder = shuffle([1, 2, 3]); applyOrder(drawOrder);
       startBtn.disabled = true; startBtn.lastChild.textContent = 'Shuffling…';
@@ -1505,7 +1513,7 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
       else if (A.w_first === 'Skincare first') k = 'skin';
       else k = 'minimal';
     } else if (isL()) k = 'pause';
-    else k = A.try_one && A.try_one !== TRY_NONE ? 'open' : 'no';
+    else k = wouldTry(A.try_one) ? 'open' : 'no';
     return { key: k, name: TYPES[k][0], line: TYPES[k][1] };
   }
   function glance(a) {
@@ -1515,7 +1523,7 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
     if (a.w_price != null) rows.push(['Most you’d pay', '$' + a.w_price + (a.w_price >= 60 ? '+' : '')]);
     if (a.l_stop) rows.push(['Why you stopped', a.l_stop[0]]);
     if (a.n_why) rows.push(['Main reason', a.n_why[0]]);
-    if (a.try_one) rows.push(['Would try', a.try_one]);
+    if (a.try_one) rows.push(['Would try', [].concat(a.try_one).join(', ')]);
     if (a.concept_try) rows.push(['The concealer stick', SCALE[a.concept_try - 1]]);
     if (a.discover) rows.push(['Hears about products on', a.discover.slice(0, 2).join(', ')]);
     return rows;
@@ -1595,25 +1603,25 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
   }
 
   function submit() {
-    var a = collect(), mt = routineType(), st = skinType(a), ft = fragType();
-    var rec = Object.assign({
-      submitted: new Date().toISOString(),
-      seconds: Math.round((Date.now() - t0) / 1000),
-      attention_ok: a.check === 'Mascara' ? 'yes' : 'no',
-      makeup_path: isW() ? 'Wears makeup' : isL() ? 'Stopped' : 'Never',
-      makeup_type: mt.name,
-      skincare_type: st.name,
-      fragrance_type: ft.name,
-      section_order: drawOrder ? drawOrder.map(function (p) { return SEC_NAMES[p]; }).join(' > ') : ''
-    }, a);
+    var a = collect(), st = skinType(a), mt = SKIN_ONLY ? null : routineType(), ft = SKIN_ONLY ? null : fragType();
+    var meta = { submitted: new Date().toISOString(), seconds: Math.round((Date.now() - t0) / 1000) };
+    if (SKIN_ONLY) meta.skincare_type = st.name;
+    else {
+      meta.section_order = drawOrder ? drawOrder.map(function (p) { return SEC_NAMES[p]; }).join(' > ') : '';
+      meta.makeup_path = isW() ? 'Wears makeup' : isL() ? 'Stopped' : 'Never';
+      meta.makeup_type = mt.name; meta.skincare_type = st.name; meta.fragrance_type = ft.name;
+    }
+    var rec = Object.assign(meta, a);
     // simple yes/no flags so the Sheet can work out the comparison stats without the survey's code
-    rec.would_try_concept = Number(a.concept_try) >= 4 ? 'yes' : 'no';
+    if (!SKIN_ONLY) rec.would_try_concept = Number(a.concept_try) >= 4 ? 'yes' : 'no';
     rec.luxury_user = Array.isArray(a.s_brands) ? (a.s_brands.some(function (b) { return LUXURY.indexOf(b) !== -1; }) ? 'yes' : 'no') : '';
     rec.omoggle_aware = a.omoggle && a.omoggle !== OM_NO ? 'yes' : 'no';
     rec.facecard_yes = FC_SCALE.indexOf(a.facecard) >= 3 ? 'yes' : 'no';
     if (!TEST_MODE) rec.device_id = deviceId();
-    rec.owns_fragrance = a.f_own === 'Yes' ? 'yes' : 'no';
-    rec.buys_in_store = (a.f_where || []).some(function (x) { return F_INPERSON.indexOf(x) !== -1; }) ? 'yes' : 'no';
+    if (!SKIN_ONLY) {
+      rec.owns_fragrance = a.f_own === 'Yes' ? 'yes' : 'no';
+      rec.buys_in_store = (a.f_where || []).some(function (x) { return F_INPERSON.indexOf(x) !== -1; }) ? 'yes' : 'no';
+    }
     if (TEST_MODE) { if (rec.grade) testTally[rec.grade] = (testTally[rec.grade] || 0) + 1; updateTally(testTally); return renderResult(rec, mt, st, ft, null); }
     if (!LIVE) { var all = loadAll(); all.push(rec); saveAll(all); markDone(); updateTally(countGrades(all)); return renderResult(rec, mt, st, ft, summarize(all, rec)); }
     sendToSheet(rec, mt, st, ft);
@@ -1646,21 +1654,21 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
     else {
       stats = '<div class="stat"><b>' + n + '</b><span>' + (n === 1 ? 'response' : 'responses') + ' so far, including yours.</span></div>';
       if (n >= 5) {
-        stats += '<div class="stat"><b>' + pct(s.freq, n) + '%</b><span>also answered <q>' + esc(rec.freq) + '</q> for makeup.</span></div>';
+        if (!SKIN_ONLY) stats += '<div class="stat"><b>' + pct(s.freq, n) + '%</b><span>also answered <q>' + esc(rec.freq) + '</q> for makeup.</span></div>';
         stats += '<div class="stat"><b>' + pct(s.s_freq, n) + '%</b><span>also answered <q>' + esc(rec.s_freq) + '</q> for skincare.</span></div>';
-        stats += '<div class="stat"><b>' + pct(s.concept, n) + '%</b><span>would probably or definitely try the concealer stick. You said <q>' + esc(SCALE[(rec.concept_try || 1) - 1]) + '</q>.</span></div>';
+        if (!SKIN_ONLY) stats += '<div class="stat"><b>' + pct(s.concept, n) + '%</b><span>would probably or definitely try the concealer stick. You said <q>' + esc(SCALE[(rec.concept_try || 1) - 1]) + '</q>.</span></div>';
         if (s.users) stats += '<div class="stat"><b>' + pct(s.lux, s.users) + '%</b><span>of skincare users use at least one luxury skincare brand.</span></div>';
         stats += '<div class="stat"><b>' + pct(s.omoggle, n) + '%</b><span>have heard of or used Omoggle.</span></div>';
         stats += '<div class="stat"><b>' + pct(s.facecard, n) + '%</b><span>are interested or very interested in Face Card.</span></div>';
-        stats += '<div class="stat"><b>' + pct(s.owns, n) + '%</b><span>own a fragrance.</span></div>';
+        if (!SKIN_ONLY) stats += '<div class="stat"><b>' + pct(s.owns, n) + '%</b><span>own a fragrance.</span></div>';
       } else stats += '<p class="mini">Comparisons show up once 5 people have finished.</p>';
     }
-    var rows = glance(rec).concat(skinGlance(rec), fragGlance(rec));
+    var rows = SKIN_ONLY ? skinGlance(rec) : glance(rec).concat(skinGlance(rec), fragGlance(rec));
     screen.innerHTML = '<div class="result fade">' +
       '<div class="col"><div class="summary">' +
-        '<div class="summary-head"><p class="label">Your makeup type</p><p class="type-name">' + esc(mt.name) + '</p><p class="type-line">' + esc(mt.line) + '</p></div>' +
+        (mt ? '<div class="summary-head"><p class="label">Your makeup type</p><p class="type-name">' + esc(mt.name) + '</p><p class="type-line">' + esc(mt.line) + '</p></div>' : '') +
         '<div class="summary-head"><p class="label">Your skincare type</p><p class="type-name">' + esc(st.name) + '</p><p class="type-line">' + esc(st.line) + '</p></div>' +
-        '<div class="summary-head"><p class="label">Your scent profile</p><p class="type-name">' + esc(ft.name) + '</p><p class="type-line">' + esc(ft.line) + '</p></div>' +
+        (ft ? '<div class="summary-head"><p class="label">Your scent profile</p><p class="type-name">' + esc(ft.name) + '</p><p class="type-line">' + esc(ft.line) + '</p></div>' : '') +
         '<div class="shade-strip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
         '<dl class="glance">' + rows.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl>' +
         (n ? '<p class="mini" style="padding:0 24px 18px;margin:0">Response ' + n + '</p>' : '') +
@@ -1692,6 +1700,7 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
   Q.forEach(function (q) {
     var part = q.part;
     if (q.type === 'interlude' || q.type === 'draw') return;
+    if (SKIN_ONLY && (part === 1 || part === 3)) return;
     if (q.type === 'about') { REPORT.push({ id: 'age', part: 0, label: 'Age', options: AGES }, { id: 'gender', part: 0, label: 'Gender', options: GENDERS }); return; }
     if (q.type === 'pairs') { q.pairs.forEach(function (p) { REPORT.push({ id: p.id, part: 1, label: 'Which best describes you: ' + p.q.toLowerCase(), options: [p.a.v, p.b.v] }); }); return; }
     var r = { id: q.id, part: part, label: plainTitle(q), options: q.options && typeof q.options !== 'function' ? optList(q).map(function (o) { return o.v; }) : [], others: othersOf(q), multi: q.type === 'cardsMulti' || q.type === 'chipsMulti', type: q.type };
@@ -1764,7 +1773,7 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
     var html = '<div class="admin fade"><p class="label">Results</p>' +
       '<p class="big-num">' + all.length + '<small>finished ' + (all.length === 1 ? 'response' : 'responses') + '</small></p>' +
       '<p class="q-help" style="margin:0">' + where + ' ' +
-        (all.length ? all.filter(function (r) { return r.attention_ok === 'yes'; }).length + ' of ' + all.length + ' passed the attention check.' : '') + '</p>' +
+        '' + '</p>' +
       '<div class="tools"><button class="btn primary" id="csv"' + (all.length ? '' : ' disabled') + '>Export CSV</button>' +
       (LIVE || TEST_MODE ? '' : '<button class="btn secondary" id="wipe"' + (all.length ? '' : ' disabled') + '>Delete all</button>') +
       '<a class="text-btn" href="#" id="exit" style="margin-left:auto">Back to survey</a><button class="btn secondary" id="logout">Log out</button></div>';
@@ -1773,13 +1782,13 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
       var mt = {}, st = {};
       var ftc = {};
       all.forEach(function (r) { mt[r.makeup_type] = (mt[r.makeup_type] || 0) + 1; st[r.skincare_type] = (st[r.skincare_type] || 0) + 1; if (r.fragrance_type) ftc[r.fragrance_type] = (ftc[r.fragrance_type] || 0) + 1; });
-      html += section('Makeup types', Object.keys(TYPES).map(function (k) { return TYPES[k][0]; }), mt, all.length, false, null, []);
+      if (!SKIN_ONLY) html += section('Makeup types', Object.keys(TYPES).map(function (k) { return TYPES[k][0]; }), mt, all.length, false, null, []);
       html += section('Skincare types', Object.keys(S_TYPES).map(function (k) { return S_TYPES[k][0]; }), st, all.length, false, null, []);
-      html += section('Scent profiles', Object.keys(F_TYPES).map(function (k) { return F_TYPES[k][0]; }), ftc, all.length, false, null, []);
+      if (!SKIN_ONLY) html += section('Scent profiles', Object.keys(F_TYPES).map(function (k) { return F_TYPES[k][0]; }), ftc, all.length, false, null, []);
     }
     var lastPart = -1;
     REPORT.forEach(function (q) {
-      if (q.part !== lastPart) { lastPart = q.part; html += '<h2 class="part-h">' + (q.part === 4 ? 'Wrapping up' : q.part === 0 ? 'Background' : 'Part ' + q.part + ' · ' + PART_NAMES[q.part]) + '</h2>'; }
+      if (q.part !== lastPart) { lastPart = q.part; html += '<h2 class="part-h">' + (q.part === 4 ? 'Wrapping up' : q.part === 0 ? 'Background' : SKIN_ONLY ? PART_NAMES[q.part] : 'Part ' + q.part + ' · ' + PART_NAMES[q.part]) + '</h2>'; }
       var got = all.filter(function (r) { return r[q.id] !== undefined; });
       if (q.textOnly) {
         html += '<div class="res"><h2 class="h2">' + esc(q.label) + '</h2><p class="mini" style="margin:0">' + got.length + ' answered</p>' +
@@ -1818,7 +1827,7 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
     '</div>';
   }
   function exportCsv() {
-    var cols = ['submitted', 'seconds', 'section_order', 'attention_ok', 'makeup_path', 'makeup_type', 'skincare_type', 'fragrance_type'], heads = cols.slice();
+    var cols = SKIN_ONLY ? ['submitted', 'seconds', 'skincare_type'] : ['submitted', 'seconds', 'section_order', 'makeup_path', 'makeup_type', 'skincare_type', 'fragrance_type'], heads = cols.slice();
     REPORT.forEach(function (q) {
       cols.push(q.id); heads.push(q.id + ': ' + q.label);
       (q.others || []).forEach(function (o) { cols.push(q.id + o[1]); heads.push(q.id + ': ' + o[0].toLowerCase() + ' (text)'); });
