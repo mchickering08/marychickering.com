@@ -47,6 +47,9 @@ const LINKS={
   dreamMask:["https://www.youthtothepeople.com/search?q=superberry%20dream%20mask","https://static.thcdn.com/productimg/original/13314104-5024896452086767.jpg"]
 };
 for(const k in LINKS){P[k].url=LINKS[k][0];P[k].img=LINKS[k][1]}
+/* placeholder prices (USD) for the prototype shop */
+const PRICE={ffWash:25,ufCleanser:26,yttpCleanser:39,gelCream:42,ufCream:42,ffMoist:34,spf:42,drgSun:26,pressClear:39,drgRed:34,mandelic:48,darkSpot:80,b5:68,rareEarth:40,dreamMask:49};
+for(const k in P){P[k].id=k;P[k].price=PRICE[k]||30}
 const SITE=u=>{try{const h=new URL(u).hostname.replace(/^www\.|^int\./,"");return h==="google.com"?"":h}catch(e){return ""}};
 function shopLink(p){const s=SITE(p.url);return `<a href="${esc(p.url)}" target="_blank" rel="noopener">${s?"shop on "+s:"find it"} →</a>`}
 const KIND=p=>/cleanser|wash/i.test(p.name)?"cleanser":/spf|sun|uv/i.test(p.name)?"spf":/mask|masque/i.test(p.name)?"mask":/cream|moisture|gel/i.test(p.name)?"moisturizer":"treatment";
@@ -257,10 +260,11 @@ function renderLoadout(){
     <div><h3>${esc(p.name)}</h3><p>${esc(p.why)}</p></div>
     <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
       <span class="fix">targets: ${p.fixes.map(f=>NAME[f].toLowerCase()).join(", ")}</span>
-      ${shopLink(p)}
+      <span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${shopLink(p)}<button class="addbag" type="button" data-add="${p.id}">+ bag · $${p.price}</button></span>
     </div>
   </article>`).join("");
   ["am","pm","wk"].forEach(k=>$('tab-'+k).setAttribute('aria-pressed',String(k===tab)));
+  updateRoutineBuy();
 }
 ["am","pm","wk"].forEach(k=>$('tab-'+k).addEventListener('click',()=>{tab=k;renderLoadout()}));
 
@@ -924,8 +928,111 @@ async function resumeDuel(){
   if(p) duel.enter(m);
 }
 
+/* ---------- shop / bag / checkout (prototype: nothing is sold or charged) ---------- */
+const CART_KEY='fc_cart_v1';
+let cart=(()=>{try{return JSON.parse(localStorage.getItem(CART_KEY))||{}}catch(e){return {}}})();
+let paying=false,shopF="all";
+function saveCart(){try{localStorage.setItem(CART_KEY,JSON.stringify(cart))}catch(e){}}
+const money=n=>"$"+n.toFixed(2);
+const SHOPF=[["all","all"],["oil","oil"],["blemish","blemishes"],["pores","pores"],["redness","redness"],["texture","texture"],["even","dark marks"],["radiance","radiance"],["hydration","hydration"]];
+
+function cartLines(){return Object.entries(cart).filter(([id,q])=>P[id]&&q>0).map(([id,q])=>({p:P[id],q}))}
+function totals(){
+  const lines=cartLines(),count=lines.reduce((a,l)=>a+l.q,0),sub=lines.reduce((a,l)=>a+l.p.price*l.q,0);
+  const disc=count>=3?Math.round(sub*15)/100:0;
+  const ship=(sub===0||sub-disc>=50)?0:5.95;
+  return {lines,count,sub,disc,ship,total:Math.max(0,sub-disc+ship)};
+}
+function bump(){const b=$('cartBtn');b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump')}
+function addToCart(id){if(!P[id]) return;cart[id]=Math.min(9,(cart[id]||0)+1);saveCart();renderCart();bump();toast("added to bag")}
+function setQty(id,q){if(q<=0) delete cart[id]; else cart[id]=Math.min(9,q);saveCart();renderCart()}
+function routineIds(){if(!result||!result.routine) return [];const s=new Set();for(const k of ["am","pm","wk"]) for(const [,p] of result.routine[k]) s.add(p.id);return [...s]}
+function addRoutine(){
+  const ids=routineIds();if(!ids.length){toast("scan first to get your routine.");return}
+  let n=0;ids.forEach(id=>{if(!cart[id]){cart[id]=1;n++}});
+  saveCart();renderCart();bump();toast(n?`routine added · ${n} item${n>1?"s":""}`:"already in your bag");openBag();
+}
+function thumb(p){return p.img?`<div class="thumbsm"><img src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('ph');this.parentNode.textContent=${esc(JSON.stringify(p.brand))}"></div>`:`<div class="thumbsm ph">${esc(p.brand)}</div>`}
+function orderNo(){const a="ABCDEFGHJKMNPQRSTUVWXYZ23456789";let s="";for(const x of crypto.getRandomValues(new Uint8Array(4))) s+=a[x%a.length];return s}
+function lineHTML(l,ro){const p=l.p;return `<div class="line">${thumb(p)}<div class="ln"><span class="label">${esc(p.brand)}</span><b>${esc(p.name)}</b>${ro?`<span class="fine">qty ${l.q}</span>`:`<span class="qty"><button type="button" data-q="${p.id}" data-d="-1" aria-label="One less">−</button><span>${l.q}</span><button type="button" data-q="${p.id}" data-d="1" aria-label="One more">+</button></span>`}</div><div class="lp">${money(p.price*l.q)}</div></div>`}
+function sumHTML(t){
+  let h=`<div class="sumrow"><span>subtotal</span><span>${money(t.sub)}</span></div>`;
+  if(t.disc) h+=`<div class="sumrow"><span>loadout discount (15%)</span><span>−${money(t.disc)}</span></div>`;
+  h+=`<div class="sumrow"><span>shipping</span><span>${t.ship?money(t.ship):"free"}</span></div>`;
+  h+=`<div class="sumrow total"><span>total</span><span>${money(t.total)}</span></div>`;
+  const n=[];if(t.count&&t.count<3) n.push(`add ${3-t.count} more for 15% off`);if(t.ship) n.push("free shipping over $50");
+  if(n.length) h+=`<div class="nudge">${n.join(" · ")}</div>`;
+  return h;
+}
+function renderCart(){
+  const t=totals();
+  $('cartCount').textContent=t.count;
+  $('bagList').innerHTML=t.lines.length?t.lines.map(l=>lineHTML(l)).join(""):'<p class="empty">your bag is empty. your skin noticed.</p><a class="btn ghost" href="#shop" style="justify-self:center;text-decoration:none">shop products</a>';
+  $('bagSum').innerHTML=t.lines.length?sumHTML(t):"";$('bagSum').hidden=!t.lines.length;
+  $('toCheckout').setAttribute('aria-disabled',String(!t.count));
+  if(!$('view-shop').hidden) renderShop();
+  if(!$('view-checkout').hidden&&$('coDone').hidden&&!paying) renderCheckout();
+  updateRoutineBuy();
+}
+function updateRoutineBuy(){
+  const ids=routineIds(),el=$('routineBuy');if(!el) return;
+  el.hidden=!ids.length;if(!ids.length) return;
+  const sum=ids.reduce((a,id)=>a+P[id].price,0),missing=ids.filter(id=>!cart[id]).length;
+  $('routineCost').textContent=`${ids.length} products · ${money(sum)}, or ${money(sum*.85)} with the loadout discount`;
+  $('addRoutine').textContent=missing?"add full routine to bag":"routine's in your bag ✓";
+  $('addRoutine').disabled=!missing;
+}
+function renderShop(){
+  $('shopFilter').innerHTML=SHOPF.map(([k,l])=>`<button type="button" data-f="${k}" aria-pressed="${k===shopF}">${l}</button>`).join("");
+  const mine=new Set(routineIds());
+  const ids=Object.keys(P).filter(id=>shopF==="all"||P[id].fixes.includes(shopF)).sort((a,b)=>mine.has(b)-mine.has(a));
+  $('shopGrid').innerHTML=ids.map(id=>{const p=P[id],q=cart[id]||0;return `<article class="prod">
+    <div class="pwrap">${prodPic(p)}${mine.has(id)?'<span class="mine">in your routine</span>':""}</div>
+    <div class="brand"><b>${esc(p.brand)}</b><span>${esc(p.div)}</span></div>
+    <h3>${esc(p.name)}</h3><p>${esc(p.why)}</p>
+    <span class="fix">targets: ${p.fixes.map(f=>NAME[f].toLowerCase()).join(", ")}</span>
+    <div class="buy"><b class="price">${money(p.price)}</b><button class="btn sm${q?" in":""}" type="button" data-add="${id}">${q?`in bag · ${q}`:"add to bag"}</button></div>
+  </article>`}).join("");
+  $('shopRoutine').hidden=!mine.size;
+}
+function openBag(){renderCart();const d=$('drawer');d.classList.add('open');d.inert=false;d.removeAttribute('aria-hidden');$('scrim').hidden=false;$('closeBag').focus()}
+function closeBag(){const d=$('drawer');if(!d.classList.contains('open')) return;d.classList.remove('open');d.inert=true;d.setAttribute('aria-hidden','true');$('scrim').hidden=true}
+function prepCheckout(){$('coDone').hidden=true;$('coWrap').hidden=false;paying=false;renderCheckout()}
+function renderCheckout(){
+  const t=totals();
+  $('coItems').innerHTML=t.lines.length?t.lines.map(l=>lineHTML(l,true)).join(""):'<p class="empty">your bag is empty.</p><a class="btn ghost" href="#shop" style="justify-self:start;text-decoration:none">go shopping</a>';
+  $('coSum').innerHTML=t.lines.length?sumHTML(t):"";$('coSum').hidden=!t.lines.length;
+  const b=$('payBtn');if(!paying){b.disabled=!t.count;b.textContent=t.count?`pay ${money(t.total)}`:"bag is empty"}
+}
+$('shopFilter').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){shopF=b.dataset.f;renderShop()}});
+$('cartBtn').addEventListener('click',openBag);
+$('closeBag').addEventListener('click',closeBag);
+$('scrim').addEventListener('click',closeBag);
+$('drawer').addEventListener('click',e=>{if(e.target.closest('a')) closeBag()});
+$('editBag').addEventListener('click',openBag);
+$('addRoutine').addEventListener('click',addRoutine);
+$('shopRoutine').addEventListener('click',addRoutine);
+document.addEventListener('keydown',e=>{if(e.key==="Escape") closeBag()});
+document.addEventListener('click',e=>{
+  const a=e.target.closest('[data-add]');if(a){addToCart(a.dataset.add);return}
+  const q=e.target.closest('[data-q]');if(q) setQty(q.dataset.q,(cart[q.dataset.q]||0)+Number(q.dataset.d));
+});
+$('coForm').addEventListener('submit',e=>{
+  e.preventDefault();const t=totals();if(!t.count||paying) return;
+  paying=true;const b=$('payBtn');b.disabled=true;b.innerHTML='<span class="spin"></span>processing (pretend)…';
+  setTimeout(()=>{
+    $('doneOrd').textContent=`order FC-${orderNo()} · ${money(t.total)}`;
+    $('doneItems').innerHTML=t.lines.map(l=>lineHTML(l,true)).join("");
+    cart={};saveCart();paying=false;
+    const before=levelOf(state.xp);state.xp+=75;save();renderHUD();renderCart();
+    $('coWrap').hidden=true;$('coDone').hidden=false;window.scrollTo(0,0);
+    toast(levelOf(state.xp)>before?"Level up: "+levelName():"+75 XP · gear acquired");
+  },1400);
+});
+renderCart();
+
 /* ================= views ================= */
-const VIEWS=["home","login","solo","duel","routine"],GATED=["home","solo","duel","routine"];
+const VIEWS=["home","login","solo","duel","routine","shop","checkout"],GATED=["home","solo","duel","routine","shop","checkout"];
 let pendingView=null;
 function show(v){
   if(!VIEWS.includes(v)) v="home";
@@ -934,6 +1041,7 @@ function show(v){
   document.querySelectorAll('.nav a').forEach(a=>{if(a.dataset.v===v) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current')});
   if(v==="solo") cam.attach("solo"); else if(v==="duel"){cam.attach("duel");resumeDuel()} else cam.stop();
   if(v==="duel"&&sb&&live.me) live.loadLadder();
+  closeBag();if(v==="shop") renderShop();if(v==="checkout") prepCheckout();
   if(v==="login") setTimeout(()=>{try{$('authUser').focus()}catch(e){}},50);
   window.scrollTo(0,0);
 }

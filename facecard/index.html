@@ -332,6 +332,78 @@ body.out .nav,body.out .hud-stats{display:none!important}
 .pimg.ph span{font-size:12px;color:var(--muted)}
 .item{grid-template-rows:auto auto auto 1fr auto}
 footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;display:grid;gap:4px}
+/* ---------- shop / bag / checkout (prototype: nothing is sold or charged) ---------- */
+.toast{z-index:40}
+.cartbtn{appearance:none;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:5px 6px 5px 14px;font:inherit;font-size:13px;display:flex;align-items:center;gap:8px;cursor:pointer;text-transform:lowercase}
+.cartbtn:hover{border-color:var(--ink)}
+.cartbtn b{min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:var(--ink);color:var(--accent-ink);font-size:11px;font-weight:600;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.cartbtn.bump b{animation:cartbump .4s}
+@keyframes cartbump{40%{transform:scale(1.35)}}
+.demo-banner{border:1px dashed var(--line);border-radius:999px;padding:8px 16px;font-size:12px;color:var(--muted);text-align:center;letter-spacing:.04em;margin-bottom:18px}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.filters button{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;cursor:pointer;text-transform:lowercase}
+.filters button:hover{color:var(--ink)}
+.filters button[aria-pressed="true"]{background:var(--ink);color:var(--accent-ink);border-color:var(--ink)}
+.shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:16px}
+.prod{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.pwrap{position:relative}
+.pwrap .mine{position:absolute;top:10px;left:10px;font-size:11px;background:var(--ink);color:var(--accent-ink);padding:3px 10px;border-radius:999px;border:1px solid var(--line)}
+.pwrap .pimg:not(.ph)+.mine{background:#000;color:#fff}
+.prod .brand{display:flex;justify-content:space-between;gap:8px;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.prod .brand span{color:var(--muted)}
+.prod h3{font-family:var(--body);font-size:16px;font-weight:600;line-height:1.25}
+.prod p{margin:0;font-size:13px;color:var(--muted);flex:1}
+.prod .fix{font-size:12px;color:var(--muted)}
+.buy{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}
+.buy .price{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.btn.sm{padding:8px 16px;font-size:13px}
+.btn.sm.in{background:transparent;color:var(--ink);border-color:var(--line)}
+.addbag{appearance:none;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:12px;cursor:pointer;text-transform:lowercase}
+.addbag:hover{border-color:var(--ink)}
+.routinebuy{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:30;backdrop-filter:blur(2px)}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,100vw);background:var(--surface);border-left:1px solid var(--line);z-index:31;transform:translateX(100%);visibility:hidden;transition:transform .3s cubic-bezier(.2,.7,.2,1),visibility .3s;display:flex;flex-direction:column;gap:14px;padding:calc(18px + env(safe-area-inset-top,0px)) 20px calc(18px + env(safe-area-inset-bottom,0px))}
+.drawer.open{transform:none;visibility:visible}
+.drawer-head{display:flex;justify-content:space-between;align-items:center}
+.drawer-head h2{font-size:24px;font-weight:600;letter-spacing:-.02em}
+.x{appearance:none;border:1px solid var(--line);background:transparent;color:var(--ink);width:36px;height:36px;border-radius:50%;font-size:20px;line-height:1;cursor:pointer}
+.bag{flex:1;overflow-y:auto;display:grid;align-content:start;gap:10px;min-height:0}
+.line{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.thumbsm{width:56px;height:56px;border-radius:14px;background:#fff;overflow:hidden;display:grid;place-items:center;color:#000;font-weight:600;font-size:12px;text-align:center;line-height:1.1}
+.thumbsm img{width:100%;height:100%;object-fit:contain;padding:8%}
+.thumbsm.ph{background:var(--sunk);color:var(--ink);border:1px solid var(--line)}
+.ln{display:grid;gap:2px;min-width:0}
+.ln b{font-weight:500;font-size:14px;line-height:1.25}
+.qty{display:flex;align-items:center;gap:10px;margin-top:4px;font-variant-numeric:tabular-nums;font-size:13px}
+.qty button{appearance:none;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;line-height:1}
+.lp{font-variant-numeric:tabular-nums;font-size:14px}
+.sumbox{display:grid;gap:6px;font-size:14px;border-top:1px solid var(--line);padding-top:12px}
+.sumrow{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sumrow.total{color:var(--ink);font-size:18px;font-weight:600;padding-top:6px}
+.nudge{font-size:12px;color:var(--ink);background:var(--sunk);border-radius:999px;padding:6px 12px;text-align:center;margin-top:4px}
+.drawer .btn{text-align:center;text-decoration:none}
+.drawer .btn[aria-disabled="true"]{opacity:.4;pointer-events:none}
+.co{grid-template-columns:minmax(0,1.2fr) minmax(0,.9fr)}
+@media (max-width:860px){.co{grid-template-columns:minmax(0,1fr)}}
+.fld{width:100%;padding:12px 16px;border:1px solid var(--line);border-radius:16px;background:var(--sunk);color:var(--ink);font:inherit;font-size:16px}
+.fld::placeholder{color:var(--muted)}
+.fld:focus{outline:none;border-color:var(--ink)}
+.two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:8px}
+.democard{display:flex;justify-content:space-between;align-items:end;gap:12px;padding:18px;border-radius:18px;border:1px solid var(--ink);background:linear-gradient(135deg,#1c1c1c,#050505)}
+.democard b{display:block;font-size:18px;font-weight:500;letter-spacing:.12em;margin-top:6px;font-variant-numeric:tabular-nums}
+.democard>span{font-size:13px;color:var(--muted)}
+.mini{display:grid;gap:10px}
+.mini .line{grid-template-columns:44px minmax(0,1fr) auto}
+.mini .thumbsm{width:44px;height:44px;border-radius:12px}
+.done{max-width:620px;margin:0 auto;text-align:center;justify-items:center;padding:40px 24px}
+.done h2{font-size:clamp(30px,6vw,48px);font-weight:600;letter-spacing:-.04em;line-height:1.05}
+.done .ord{font-size:13px;color:var(--muted);letter-spacing:.08em}
+.done .row{justify-content:center}
+.done .btn{text-decoration:none}
+.check{width:64px;height:64px;border-radius:50%;border:1px solid var(--ink);display:grid;place-items:center}
+.check svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.6}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -344,10 +416,12 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
       <a href="#solo" data-v="solo">solo</a>
       <a href="#duel" data-v="duel">duel</a>
       <a href="#routine" data-v="routine">routine</a>
+      <a href="#shop" data-v="shop">shop</a>
     </nav>
     <div class="hud-stats">
       <span class="lvl" id="lvl">LV 1 · NPC</span>
       <div class="xpbar" aria-hidden="true"><i id="xpfill"></i></div>
+      <button class="cartbtn" type="button" id="cartBtn" aria-label="Open bag">bag <b id="cartCount">0</b></button>
       <a class="btn small" href="#login" id="loginLink">log in</a>
       <span class="acct" id="acctName" hidden></span>
       <button class="linkbtn" type="button" id="logoutBtn" hidden>log out</button>
@@ -582,18 +656,66 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
         <button type="button" id="tab-wk" aria-pressed="false">Weekly</button>
       </div>
     </div>
+    <div class="routinebuy" id="routineBuy" hidden><button class="btn" type="button" id="addRoutine">add full routine to bag</button><span class="fine" id="routineCost"></span></div>
     <div class="loadout" id="loadout"></div>
   </section>
     
   </section>
 
+  <section class="view" id="view-shop" hidden>
+    <div class="viewhead"><h2>shop</h2><p>every product face card recommends, all from L'Oréal brands. 3+ items gets the 15% loadout discount.</p></div>
+    <div class="demo-banner">prototype store · placeholder prices · nothing is charged or shipped</div>
+    <div class="section-head"><div class="filters" id="shopFilter" role="group" aria-label="Filter by skin concern"></div><button class="btn ghost" type="button" id="shopRoutine" hidden>add my routine to bag</button></div>
+    <div class="shopgrid" id="shopGrid"></div>
+  </section>
+
+  <section class="view" id="view-checkout" hidden>
+    <div class="viewhead"><h2>checkout</h2><p>nothing you type here gets sent anywhere, and nothing gets charged.</p></div>
+    <div class="demo-banner">demo mode · no real payment</div>
+    <div class="grid co" id="coWrap">
+      <form class="panel" id="coForm" novalidate>
+        <div class="panel-head"><h2>details</h2><button class="btn ghost" type="button" id="editBag">edit bag</button></div>
+        <fieldset class="q"><legend>contact</legend><input class="fld" type="email" placeholder="email" autocomplete="off" aria-label="Email"></fieldset>
+        <fieldset class="q"><legend>ship to</legend>
+          <input class="fld" placeholder="full name" autocomplete="off" aria-label="Full name">
+          <input class="fld" placeholder="street address" autocomplete="off" aria-label="Street address">
+          <div class="two"><input class="fld" placeholder="city" autocomplete="off" aria-label="City"><input class="fld" placeholder="zip" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="ZIP code"></div>
+        </fieldset>
+        <fieldset class="q"><legend>payment</legend>
+          <div class="democard"><div><span class="label">demo card</span><b>•••• •••• •••• 0000</b></div><span>exp 12/30</span></div>
+          <p class="fine">no card fields on purpose. it's a prototype, so there's nothing to enter and nothing to charge.</p>
+        </fieldset>
+        <button class="btn" type="submit" id="payBtn">pay</button>
+      </form>
+      <section class="panel"><div class="panel-head"><h2>order</h2><span class="label">L'Oréal brands only</span></div><div class="mini" id="coItems"></div><div class="sumbox" id="coSum"></div></section>
+    </div>
+    <div class="panel done" id="coDone" hidden>
+      <div class="check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <span class="ord" id="doneOrd"></span>
+      <h2>order placed.<br>(not really.)</h2>
+      <p class="roast">this is a prototype. no money moved and nothing is shipping. in the real app, this is where your loadout heads to your door.</p>
+      <div class="mini" id="doneItems" style="width:100%;text-align:left"></div>
+      <p class="weak">+75 xp for gearing up</p>
+      <div class="row"><a class="btn" href="#routine">back to my routine</a><a class="btn ghost" href="#shop">keep shopping</a></div>
+    </div>
+  </section>
+
   <footer>
+    <span>The shop and checkout are a prototype. Nothing is sold, charged or shipped, and prices are placeholders.</span>
     <span>Face Card is a student concept prototype for the GCDS × L'Oréal Luxe skincare case. Not affiliated with or endorsed by L'Oréal or its brands.</span>
     <span>Every recommended product is from a L'Oréal-owned brand. Picks are rule-based; patch test new actives and check ingredients if you have sensitivities.</span>
   </footer>
 </main>
 
 <div class="toast" id="toast" role="status"></div>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" aria-label="Your bag" aria-hidden="true" inert>
+  <div class="drawer-head"><h2>your bag</h2><button class="x" type="button" id="closeBag" aria-label="Close bag">×</button></div>
+  <div class="bag" id="bagList"></div>
+  <div class="sumbox" id="bagSum"></div>
+  <a class="btn" href="#checkout" id="toCheckout">checkout</a>
+  <p class="fine" style="text-align:center">prototype. no real orders, no real payments.</p>
+</aside>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
