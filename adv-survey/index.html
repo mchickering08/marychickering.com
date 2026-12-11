@@ -1788,11 +1788,11 @@ var F_NONE = 'I don’t wear fragrance', F_ME = 'It smells like “me”';
     toTop(); u.focus();
   }
 
-  // Bot and test submissions never went through the survey: they finish in a second or two,
+  // Bot and test submissions never went through the survey: they finish in under 5 seconds,
   // have no section order, or were marked as a test. They stay in the Sheet but are left out here.
   function isJunk(r) {
     if (!r) return true;
-    if (!(Number(r.seconds) >= 10)) return true;
+    if (!(Number(r.seconds) >= 5)) return true;
     if (!SKIN_ONLY && !r.section_order) return true;
     if (/TEST ROW/i.test(String(r.wish || ''))) return true;
     return false;
