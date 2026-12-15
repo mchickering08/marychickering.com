@@ -385,7 +385,7 @@ function analyze(src){
 
 /* ================= camera ================= */
 let scanning=false;
-const cam={stream:null,img:null,timer:null,live:null,
+const cam={stream:null,img:null,timer:null,live:null,liveF:null,miss:0,
   attach(where){
     const slot=$('camSlot-'+where);
     if(slot&&$('camStage').parentNode!==slot){slot.appendChild($('camStage'));if(this.stream) $('camVid').play().catch(()=>{})}
@@ -418,11 +418,12 @@ const cam={stream:null,img:null,timer:null,live:null,
     const found=!!(z&&z.zones);
     $('camStage').classList.toggle('found',found);
     if(!found){
-      this.live=null;
+      if(++this.miss<4&&this.live!=null) return; // keep the last number for about a second
+      this.live=null;this.liveF=null;
       $('liveScore').textContent=z&&z.tooFar?"come closer":mpState==="loading"?"loading…":"finding you…";
       return;
     }
-    this.live=score(z.zones,z.kind).total;$('liveScore').textContent=this.live;
+    this.miss=0;const raw=score(z.zones,z.kind).total;this.liveF=this.liveF==null?raw:this.liveF+(raw-this.liveF)*.35;this.live=Math.round(this.liveF);$('liveScore').textContent=this.live;
     const m=src===$('camVid');
     for(const k in z.pins){const p=z.pins[k];if(!z.zones[k]) continue;
       x.beginPath();x.arc((m?1-p.cx:p.cx)*o.width,p.cy*o.height,4,0,7);x.fillStyle="#fff";x.shadowColor="rgba(255,255,255,.9)";x.shadowBlur=12;x.fill()}
@@ -642,19 +643,26 @@ function flagsFrom(res,mirrored){
   const seen=new Set();
   return out.sort((a,b)=>a.v-b.v).filter(f=>!seen.has(f.sign)&&seen.add(f.sign)).slice(0,3);
 }
+/* pins are smoothed: positions and numbers ease toward each new read, and a pin stays ~1.5s after it
+   drops out of a read, so a noisy frame doesn't make it blink or jump. pass null to clear at once. */
 function drawPops(box,flags){
   if(!box) return;
-  const keep=new Set();
+  const now=Date.now(),st=box._pops||(box._pops={});
+  if(flags===null){for(const z in st) delete st[z];box.querySelectorAll('.pop').forEach(el=>el.remove());return}
   for(const f of flags||[]){
     if(!(f.x>.04&&f.x<.96&&f.y>.08&&f.y<.98)) continue;
-    keep.add(f.z);
-    let el=box.querySelector(`[data-z="${f.z}"]`);
-    const label=`${POP_WORD[f.sign]||f.sign} · ${f.v}`;
-    if(!el){el=document.createElement('span');el.className="pop";el.dataset.z=f.z;box.appendChild(el)}
-    else if(el.dataset.sign!==f.sign){el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump')}
-    el.dataset.sign=f.sign;el.textContent=label;el.style.left=(f.x*100)+"%";el.style.top=(f.y*100)+"%";
+    const o=st[f.z];
+    if(o&&o.sign===f.sign){o.x+=(f.x-o.x)*.4;o.y+=(f.y-o.y)*.4;o.vf+=(f.v-o.vf)*.3;o.seen=now}
+    else st[f.z]={sign:f.sign,x:f.x,y:f.y,vf:f.v,seen:now,changed:!!o};
   }
-  box.querySelectorAll('.pop').forEach(el=>{if(!keep.has(el.dataset.z)) el.remove()});
+  for(const z in st){
+    const o=st[z];let el=box.querySelector(`[data-z="${z}"]`);
+    if(now-o.seen>1500){if(el) el.remove();delete st[z];continue}
+    if(!el){el=document.createElement('span');el.className="pop";el.dataset.z=z;box.appendChild(el)}
+    else if(o.changed){el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump')}
+    o.changed=false;
+    el.textContent=`${POP_WORD[o.sign]||o.sign} · ${Math.round(o.vf)}`;el.style.left=(o.x*100)+"%";el.style.top=(o.y*100)+"%";
+  }
 }
 function picksFor(s){
   const all=Object.keys(FIX).filter(k=>s[k]!=null).sort((a,b)=>s[a]-s[b]);
@@ -695,7 +703,7 @@ const duel={
       .on('broadcast',{event:'frame'},({payload})=>this.onFrame(payload))
       .on('broadcast',{event:'final'},({payload})=>this.onFinal(payload))
       .subscribe(st=>{this.chanStatus=st;this.chanReady=st==="SUBSCRIBED"});
-    clearInterval(this.sender);this.sender=setInterval(()=>this.sendFrame(),500);
+    clearInterval(this.sender);this.sender=setInterval(()=>this.sendFrame(),300);
     clearInterval(this.dbPoll);this.dbPoll=setInterval(()=>this.pullFrames(),1000);
     this.poll=setInterval(()=>this.refresh(),2000); // backup for anything realtime misses (like someone leaving)
   },
@@ -703,11 +711,11 @@ const duel={
   /* faces: about 2 small snapshots a second go to the other players in this duel. nothing is saved. */
   sendFrame(){
     if(!this.m||!live.me||this.m.status==="done"||this.players.length<2) return;
-    const img=cam.grab(180,240,.6,true);if(!img) return;
-    const payload={pid:live.me.id,img,score:cam.live,flags:this.myFlags};
+    const img=cam.grab(240,320,.55,true);if(!img) return;
+    const payload={pid:live.me.id,img,score:cam.live,flags:this.myFlags,at:live.now()};
     if(this.chan&&this.chanReady) this.chan.send({type:'broadcast',event:'frame',payload});
     // backup route through the database, about once a second, for networks where the live link doesn't get through
-    if(!this.dbMissing&&(this.dbTick++%2===0)){
+    if(!this.dbMissing&&(this.dbTick++%3===0)){
       sb.rpc('push_frame',{p_match:this.m.id,p_img:img,p_score:cam.live==null?null:cam.live,p_flags:this.myFlags}).then(({error})=>{
         if(error&&/push_frame|function|schema cache/i.test(errText(error))) this.dbMissing=true;
       });
@@ -729,7 +737,9 @@ const duel={
   onFrame(p,via="live",dbAt=0){
     if(!p||typeof p.pid!=="string"||!this.players.some(x=>x.user_id===p.pid)) return;
     if(typeof p.img!=="string"||!p.img.startsWith("data:image/jpeg")||p.img.length>200000) return;
-    this.peers[p.pid]={img:p.img,score:Number.isFinite(p.score)?Math.round(p.score):null,flags:Array.isArray(p.flags)?p.flags.slice(0,3):[],t:Date.now(),via,dbAt};
+    const at=via==="live"?(Number.isFinite(p.at)?p.at:live.now()):dbAt,prev=this.peers[p.pid];
+    if(prev&&prev.at&&at<=prev.at) return; // an older frame showed up late: skip it so the picture never jumps back
+    this.peers[p.pid]={at,img:p.img,score:Number.isFinite(p.score)?Math.round(p.score):null,flags:Array.isArray(p.flags)?p.flags.slice(0,3):[],t:Date.now(),via,dbAt};
     this.lastVia=via;this.lastSeen=Date.now();
     this.updateTile(p.pid);
   },
@@ -768,13 +778,16 @@ const duel={
     const f=this.peers[pid],row=this.players.find(p=>p.user_id===pid)||{};
     const img=t.querySelector('img'),stale=t.querySelector('.stale');
     const fresh=f&&Date.now()-f.t<4000;
-    if(f&&img.src!==f.img) img.src=f.img;
-    img.hidden=!f;stale.hidden=!!fresh;
+    if(f&&t._want!==f.img){
+      const want=f.img,pre=new Image();t._want=want;pre.src=want;
+      (pre.decode?pre.decode():Promise.resolve()).then(()=>{if(t._want===want){img.src=want;img.hidden=false}}).catch(()=>{});
+    }
+    if(!f) img.hidden=true;stale.hidden=!!fresh;
     stale.textContent=f?"camera paused":"waiting for their camera…";
     if(f) stale.hidden=fresh;
     const shown=this.m&&this.m.status==="done"?row.score:(row.score!=null&&this.m.status==="live"?"locked":f&&f.score!=null?f.score:"–");
     t.querySelector('.tag b').textContent=shown==null?"–":shown;
-    drawPops(t.querySelector('.pops'),this.m&&this.m.status==="done"?[]:(fresh?f.flags:[]));
+    drawPops(t.querySelector('.pops'),this.m&&this.m.status==="done"?null:(fresh?f.flags:[]));
   },
   linkStatus(){
     const el=$('linkStatus');if(!el) return;
@@ -809,7 +822,7 @@ const duel={
   },
   leaveLocal(){
     this.unwatch();clearInterval(this.ticker);this.ticker=null;this.m=null;this.players=[];this.result=null;this.peers={};this.finals={};
-    $('oppTiles').innerHTML="";$('duelReport').hidden=true;$('arena').hidden=false;drawPops($('popsMe'),[]);
+    $('oppTiles').innerHTML="";$('duelReport').hidden=true;$('arena').hidden=false;drawPops($('popsMe'),null);
     try{localStorage.removeItem('fc_match')}catch(e){}
     $('duelLobby').hidden=false;$('duelRoom').hidden=true;
   },
