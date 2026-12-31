@@ -58,19 +58,29 @@ function stroke(color,w){ctx.strokeStyle=color;ctx.lineWidth=w;ctx.lineCap='roun
 function draw(target=slides[index],page=currentPage){
  if(!target)return;const W=864,H=1776,footerY=H-150,limit=footerY-28;
  font(36);const same=(a,b)=>a&&b&&a.side===b.side&&(!target.group||a.side==='out'||memberKey(a.sender)===memberKey(b.sender));
- const pages=[[]];let y=292;
- function newPage(){pages.push([]);y=250}
+ // Layout the entire conversation once, then move the viewport down over it.
+ const top=235,viewport=limit-top,overlap=320,positions=[];let y=292;
+ const maxLines=Math.floor((limit-292-32-43-13)/44);
  for(let i=0;i<target.messages.length;i++){
   const m=target.messages[i],prev=target.messages[i-1],next=target.messages[i+1];let remaining=wrap(m.text,530),first=true;
   while(remaining.length){
-   let label=target.group&&m.side==='in'&&(!same(m,prev)||!first||!pages[pages.length-1].length)?m.sender||'Member':'';
-   let labelHeight=label?32:0;let capacity=Math.floor((limit-y-labelHeight-43-13)/44);
-   if(capacity<1||(first&&remaining.length>capacity&&pages[pages.length-1].length)){newPage();continue}
-   const lines=remaining.splice(0,capacity),widest=Math.max(...lines.map(t=>ctx.measureText(t).width),18),w=Math.min(596,Math.max(86,widest+62)),h=44*lines.length+43;
+   const label=target.group&&m.side==='in'&&(!same(m,prev)||!first)?m.sender||'Member':'';
+   const lines=remaining.splice(0,maxLines),widest=Math.max(...lines.map(t=>ctx.measureText(t).width),18),w=Math.min(596,Math.max(86,widest+62)),h=44*lines.length+43;
    const x=m.side==='out'?W-35-w:target.group?109:35,tail=!remaining.length&&!same(m,next);
-   y+=labelHeight;pages[pages.length-1].push({m,lines,w,h,x,y,tail,label});y+=h+(tail?22:10);first=false;
-   if(remaining.length)newPage();
+   if(label)y+=32;positions.push({m,lines,w,h,x,y,tail,label,bottom:y+h+(tail?13:0)});
+   y+=h+(tail?22:10);first=false;
   }
+ }
+ const pages=[];let end=-1;
+ while(end+1<positions.length&&positions[end+1].bottom<=limit)end++;
+ pages.push({end,offset:0});
+ while(end+1<positions.length){
+  const previousEnd=end,previousBottom=end>=0?positions[end].bottom:292;
+  const desiredBottom=previousBottom+viewport-overlap;
+  do{end++}while(end+1<positions.length&&positions[end+1].bottom<=desiredBottom);
+  // The newest bubble ends just above the composer; preceding bubbles remain in view.
+  const offset=Math.max(0,positions[end].bottom-limit);
+  pages.push({end,offset});
  }
  page=Math.min(Math.max(page,0),pages.length-1);
  if(target===slides[index]&&arguments.length===0)currentPage=page;
@@ -81,7 +91,7 @@ glass(35,34,97,97,49);line([[91,64],[72,82],[91,100]]);
 glass(732,34,97,97,49);ctx.beginPath();ctx.roundRect(754,64,39,36,8);stroke('#fff',4);line([[793,75],[809,66],[809,98],[793,89]],'#fff',4);
 ctx.save();ctx.beginPath();ctx.arc(432,99,66,0,Math.PI*2);ctx.clip();ctx.fillStyle='#36363d';ctx.fillRect(366,33,132,132);if(chatAvatar){let z=Math.min(chatAvatar.width,chatAvatar.height);ctx.drawImage(chatAvatar,(chatAvatar.width-z)/2,(chatAvatar.height-z)/2,z,z,366,33,132,132)}else txt((target.name||'?')[0].toUpperCase(),432,99,52,'#eee','600','center');ctx.restore();
 font(36,'600');let n=target.name||'contact';while(ctx.measureText(n).width>570&&n.length>1)n=n.slice(0,-1);if(n!==target.name&&target.name)n=n.trim()+'…';let nw=Math.max(180,ctx.measureText(n).width+75);glass(432-nw/2,155,nw,70,35);txt(n,422,190,36,'#fff','600','center');line([[432+nw/2-32,178],[432+nw/2-26,190],[432+nw/2-32,202]],'#777',5);if(page===0)txt((target.time||'').toLowerCase(),432,262,24,'#8e8e93','400','center');
-ctx.save();ctx.beginPath();ctx.rect(0,235,W,limit-235);ctx.clip();for(let r of pages[page]){let {m,lines,w,h,x,y,tail,label}=r;if(label)txt(label,x+15,y-17,24,'#8e8e93');if(target.group&&m.side==='in'&&tail){let cx=61,cy=y+h-27,radius=29,photo=memberPhotos.get(memberKey(m.sender));ctx.save();ctx.beginPath();ctx.arc(cx,cy,radius,0,Math.PI*2);ctx.clip();ctx.fillStyle='#45454d';ctx.fillRect(cx-radius,cy-radius,radius*2,radius*2);if(photo){let z=Math.min(photo.width,photo.height);ctx.drawImage(photo,(photo.width-z)/2,(photo.height-z)/2,z,z,cx-radius,cy-radius,radius*2,radius*2)}else{let initials=(m.sender||'Member').trim().split(/\s+/).slice(0,2).map(v=>v[0]?.toUpperCase()||'').join('');txt(initials,cx,cy,23,'#fff','600','center')}ctx.restore()}let fill=m.side==='out'?'#2196f3':'#26262b';rounded(x,y,w,h,Math.min(44,h/2),fill);if(tail){ctx.fillStyle=fill;ctx.beginPath();if(m.side==='out'){ctx.moveTo(x+w-28,y+h-17);ctx.bezierCurveTo(x+w-13,y+h-3,x+w-26,y+h+4,x+w-17,y+h+13);ctx.bezierCurveTo(x+w-38,y+h+7,x+w-45,y+h-2,x+w-49,y+h-12)}else{ctx.moveTo(x+28,y+h-17);ctx.bezierCurveTo(x+13,y+h-3,x+26,y+h+4,x+17,y+h+13);ctx.bezierCurveTo(x+38,y+h+7,x+45,y+h-2,x+49,y+h-12)}ctx.closePath();ctx.fill()}lines.forEach((l,i)=>txt(l,x+31,y+44+i*44,36,'#fff'))}
+ctx.save();ctx.beginPath();ctx.rect(0,235,W,limit-235);ctx.clip();for(let i=0;i<=pages[page].end;i++){let r=positions[i];let {m,lines,w,h,x,y,tail,label}=r;y-=pages[page].offset;if(y+h+13<=top||y>limit)continue;if(label)txt(label,x+15,y-17,24,'#8e8e93');if(target.group&&m.side==='in'&&tail){let cx=61,cy=y+h-27,radius=29,photo=memberPhotos.get(memberKey(m.sender));ctx.save();ctx.beginPath();ctx.arc(cx,cy,radius,0,Math.PI*2);ctx.clip();ctx.fillStyle='#45454d';ctx.fillRect(cx-radius,cy-radius,radius*2,radius*2);if(photo){let z=Math.min(photo.width,photo.height);ctx.drawImage(photo,(photo.width-z)/2,(photo.height-z)/2,z,z,cx-radius,cy-radius,radius*2,radius*2)}else{let initials=(m.sender||'Member').trim().split(/\s+/).slice(0,2).map(v=>v[0]?.toUpperCase()||'').join('');txt(initials,cx,cy,23,'#fff','600','center')}ctx.restore()}let fill=m.side==='out'?'#2196f3':'#26262b';rounded(x,y,w,h,Math.min(44,h/2),fill);if(tail){ctx.fillStyle=fill;ctx.beginPath();if(m.side==='out'){ctx.moveTo(x+w-28,y+h-17);ctx.bezierCurveTo(x+w-13,y+h-3,x+w-26,y+h+4,x+w-17,y+h+13);ctx.bezierCurveTo(x+w-38,y+h+7,x+w-45,y+h-2,x+w-49,y+h-12)}else{ctx.moveTo(x+28,y+h-17);ctx.bezierCurveTo(x+13,y+h-3,x+26,y+h+4,x+17,y+h+13);ctx.bezierCurveTo(x+38,y+h+7,x+45,y+h-2,x+49,y+h-12)}ctx.closePath();ctx.fill()}lines.forEach((l,i)=>txt(l,x+31,y+44+i*44,36,'#fff'))}
 ctx.restore();let fy=H-150;glass(61,fy,88,88,44);line([[90,fy+44],[120,fy+44]]);line([[105,fy+29],[105,fy+59]]);glass(175,fy,628,88,44);txt('iMessage',210,fy+44,36,'#777');[10,22,34,45,26,13].forEach((h,i)=>line([[739+i*9,fy+44-h/2],[739+i*9,fy+44+h/2]],'#777',4));if(target===slides[index]){currentPageCount=pages.length;$('pageInfo').textContent='Chat '+(index+1)+'/'+slides.length+' · '+(Math.min(page,pages.length-1)+1)+'/'+pages.length;$('pagePrev').disabled=index===0&&page===0;$('pageNext').disabled=index===slides.length-1&&page>=pages.length-1;}refreshPost();return pages.length;
  }
 function create(append=false){let parsed=parseScript($('script').value).map(prepare);if(!parsed.length){$('status').textContent='No messages found. Use Draco: message and you: message.';return}index=append?slides.length:0;slides=append?[...slides,...parsed]:parsed;$('status').textContent=`${parsed.length} chat${parsed.length===1?'':'s'} imported.`;renderEditor()}
