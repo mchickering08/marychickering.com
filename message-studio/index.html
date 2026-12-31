@@ -26,7 +26,7 @@ function parseScript(s){
   const heading=line.replace(/^(?:[-•]\s+|\d+[.)]\s+)?/,'').replace(/^[*_](.+)[*_]$/,'$1').trim();
   let tm=heading.match(/^(?:(?:today|yesterday|[a-z]+day|\d{1,2}\/\d{1,2})[ ,–—-]+)?(\d{1,2})\s*[:.]\s*(\d{2})(?:\s*([AP])\s*\.?\s*M\.?)?(?:\s*(?:[–—-]\s*.*|\([^)]*\)))?$/i);
   if(tm&&+tm[1]<=23&&+tm[2]<=59&&(!tm[3]||(+tm[1]>=1&&+tm[1]<=12))){
-   push();curr={time:tm[1]+':'+tm[2]+(tm[3]?' '+tm[3].toUpperCase()+'M':''),name:'',messages:[],heading:heading.replace(/^.*?\d{2}(?:\s*[AP]\s*\.?\s*M\.?)?\s*(?:[–—-]\s*|\(\s*)?/i,'').replace(/\)$/,'').trim()};last=null;skip=false;continue;
+   push();curr={time:tm[1]+':'+tm[2]+(tm[3]?' '+tm[3].toUpperCase()+'M':''),name:'',messages:[],heading:heading.replace(/^(?:(?:today|yesterday|[a-z]+day|\d{1,2}\/\d{1,2})[ ,–—-]+)?\d{1,2}\s*[:.]\s*\d{2}(?:\s*[AP]\s*\.?\s*M\.?)?\s*(?:[–—-]\s*|\(\s*)?/i,'').replace(/\)$/,'').trim()};last=null;skip=false;continue;
   }
   if(/^(?:(?:main|mini|small|smaller|tiktok)\s+)?captions?\b|^pov\s*:|^photo\s+insert\b/i.test(heading)){last=null;skip=true;continue}
   if(/^part\s+\d+\b/i.test(heading)||/^screenshot\s+\d+\b/i.test(heading)){last=null;continue}
@@ -41,7 +41,7 @@ function parseScript(s){
  }
  push();return out;
 }
-function memberKey(name){return (name||'').trim().toLowerCase()} function inferChat(v){const speakers=[...new Map(v.messages.map(m=>[memberKey(m.sender),m.sender])).values()];const hasYou=v.messages.some(m=>m.side==='out');const named=speakers.filter(n=>! /^(you|y\s*[\/\\.\-]?\s*n|me|reader|user|outgoing|youn)$/i.test(n.trim()));const explicitGroup=/\b(group chat|gc)\b/i.test(v.heading||'');v.group=explicitGroup||named.length+(hasYou?1:0)>=3;if(!hasYou&&named.length>=2){const pov=named.find(n=>memberKey(n)==='draco')||named[0];for(const m of v.messages)m.side=memberKey(m.sender)===memberKey(pov)?'out':'in';}const incoming=v.messages.find(m=>m.side==='in');v.name=v.group?(explicitGroup?(v.heading||'').replace(/\s*[·—–-]\s*.*$/,'').trim():'Group chat'):(memberKey(incoming?.sender)||v.name||'contact');return v} function renderMembers(){
+function memberKey(name){return (name||'').trim().toLowerCase()} function inferChat(v){const speakers=[...new Map(v.messages.map(m=>[memberKey(m.sender),m.sender])).values()];const hasYou=v.messages.some(m=>/^(you|y\s*[\/\\.\-]?\s*n|me|reader|user|outgoing|youn)$/i.test(m.sender.trim()));const named=speakers.filter(n=>! /^(you|y\s*[\/\\.\-]?\s*n|me|reader|user|outgoing|youn)$/i.test(n.trim()));const explicitGroup=/\b(group chat|gc)\b/i.test(v.heading||'');v.group=explicitGroup||named.length+(hasYou?1:0)>=3;if(!hasYou&&named.length>=2){const pov=named.find(n=>memberKey(n)==='draco')||named[0];for(const m of v.messages)m.side=memberKey(m.sender)===memberKey(pov)?'out':'in';}const incoming=v.messages.find(m=>m.side==='in');v.name=v.group?(explicitGroup?(v.heading||'').replace(/\s*[·—–-]\s*.*$/,'').trim():'Group chat'):(memberKey(incoming?.sender)||v.name||'contact');return v} function renderMembers(){
  const panel=$('memberPhotos');panel.replaceChildren();
  const names=new Map();
  for(const v of slides){if(!v.group&&v.name)names.set('direct:'+memberKey(v.name),{name:v.name,group:false});if(v.group&&v.name)names.set(contactKey(v),{name:v.name,group:true});for(const m of v.messages){const key=memberKey(m.sender);if(key&&!/^(you|y\s*[\/\\.\-]?\s*n|me|reader|user|outgoing|youn)$/i.test(key)&&!(!v.group&&m.side==='in'&&key!==memberKey(v.name)))names.set('direct:'+key,{name:m.sender.trim(),group:false});}}
